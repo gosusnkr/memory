@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Deploy the brain into a Prime Agent harness, and prove it arrived.
+#
+# One command, because the three-step version (backup, export, check) was being
+# run as two. The verification reads the state file back rather than trusting
+# the exporter's own count.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+STATE="${PRIME_STATE:-$HOME/.prime/agent/harness/harness_state.json}"
+TIERS="${1:-0,1}"
+PYTHON="${PYTHON:-$ROOT/.venv/bin/python}"
+
+echo "root   $ROOT"
+echo "state  $STATE"
+echo "tiers  $TIERS"
+
+"$PYTHON" -m brainctl --root "$ROOT" validate
+
+if [ -f "$STATE" ]; then
+  BACKUP="$STATE.bak-$(date -u +%Y%m%dT%H%M%SZ)"
+  cp "$STATE" "$BACKUP"
+  echo "backup $BACKUP"
+fi
+
+AGENTS_MD="${PRIME_AGENTS_MD:-$(dirname "$STATE")/../AGENTS.md}"
+
+"$PYTHON" -m brainctl --root "$ROOT" export --adapter prime --out "$STATE" \
+  --tiers "$TIERS" --agents-md "$AGENTS_MD"
+
+# Read the state back: the exporter reports what it wrote, not what landed.
+STATE="$STATE" "$PYTHON" - <<'PY'
+import json, os, pathlib
+state = json.loads(pathlib.Path(os.environ["STATE"]).read_text())
+owned = [entry
+         for kind in state.get("entries", {})
+         for entry in state["entries"][kind].values()
+         if (entry.get("metadata") or {}).get("owner") == "agent-brain"]
+by_tier = {}
+for entry in owned:
+    tier = entry["metadata"].get("tier")
+    by_tier[tier] = by_tier.get(tier, 0) + 1
+print(f"in state: {len(owned)} entries owned by agent-brain")
+print("by tier:", ", ".join(f"tier {t}: {n}" for t, n in sorted(by_tier.items())))
+if not owned:
+    raise SystemExit("FAIL: no agent-brain entries in the state file")
+PY

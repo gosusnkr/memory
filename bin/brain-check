@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""brain-check - is the brain healthy, installed, and reaching the model?
+
+Four rungs, in order. Each line says what was read, not what was configured.
+
+    present    the repository validates and is in step with its remote
+    imported   the harness state file holds the entries this repository owns
+    executed   the sync timer ran, recently, and succeeded
+    published  the standing rules are in the assembled system prompt
+
+Exit code is the number of failed checks. Run it from anywhere:
+
+    ~/dante_agent_brain/.venv/bin/python ~/dante_agent_brain/bin/brain-check
+"""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from brainctl import model  # noqa: E402
+
+STATE = pathlib.Path(os.environ.get("PRIME_STATE", pathlib.Path.home() / ".prime/agent/harness/harness_state.json"))
+AGENTS_MD = pathlib.Path(os.environ.get("PRIME_AGENTS_MD", STATE.parent.parent / "AGENTS.md"))
+OWNER = "agent-brain"
+
+failures = 0
+
+
+def report(ok: bool, label: str, detail: str) -> None:
+    global failures
+    if not ok:
+        failures += 1
+    print(f"  {'ok  ' if ok else 'FAIL'}  {label:<34} {detail}")
+
+
+def run(*args: str) -> tuple[int, str]:
+    done = subprocess.run(args, capture_output=True, text=True, cwd=ROOT)
+    return done.returncode, (done.stdout + done.stderr).strip()
+
+
+print(f"repository {ROOT}")
+print(f"state      {STATE}")
+print()
+
+print("present")
+code, out = run(str(ROOT / ".venv/bin/python"), "-m", "brainctl", "validate")
+report(code == 0, "brainctl validate", out.splitlines()[-1] if out else "no output")
+entries = model.load(ROOT)
+active = [e for e in entries if e.status == "active"]
+superseded = [e for e in entries if e.status == "superseded"]
+by_tier = {t: len([e for e in active if e.tier == t]) for t in (0, 1, 2)}
+report(True, "entries", f"{len(active)} active ({by_tier}), {len(superseded)} superseded")
+code, out = run("git", "status", "--porcelain")
+report(out == "", "working tree clean", out.replace("\n", "; ") or "clean")
+code, out = run("git", "status", "-sb")
+head = out.splitlines()[0] if out else ""
+report("[ahead" not in head and "[behind" not in head, "in step with origin", head)
+
+print("imported")
+if not STATE.exists():
+    report(False, "state file", "missing - nothing is installed")
+else:
+    state = json.loads(STATE.read_text())
+    rows = [entry for kind in state.get("entries", {}) for entry in state["entries"][kind].values()]
+    owned = [entry for entry in rows if (entry.get("metadata") or {}).get("owner") == OWNER]
+    tiers = sorted({(entry.get("metadata") or {}).get("tier") for entry in owned})
+    report(bool(owned), "entries owned by the brain", f"{len(owned)}, tiers {tiers}")
+    installed = {entry["id"] for entry in owned}
+    expected = {e.id for e in active if e.tier in set(tiers)}
+    missing, extra = expected - installed, installed - {e.id for e in active}
+    report(not missing and not extra,
+           "state matches the repository",
+           "in step" if not missing and not extra
+           else f"{len(missing)} missing, {len(extra)} stale: {sorted(missing | extra)[:3]}")
+    foreign = [entry for entry in rows if (entry.get("metadata") or {}).get("owner") != OWNER]
+    report(True, "written by the agent, uncurated",
+           f"{len(foreign)} - harvest with `brainctl import`" if foreign else "0")
+    # Sessions and the host-side /refine write to their own state files, and nothing
+    # drains them. They are the harvest queue; an empty one means the loop is running.
+    agent_dir = STATE.parent.parent
+    others = sorted(set(agent_dir.glob("sessions/harness/harness_state.json"))
+                    | set(agent_dir.glob("session-artifacts/*/harness/harness_state.json")))
+    stranded = {}
+    for path in others:
+        try:
+            document = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        count = sum(len(items) for items in document.get("entries", {}).values())
+        if count:
+            stranded[str(path).replace(str(pathlib.Path.home()), "~")] = count
+    report(True, "stranded in session states",
+           f"{sum(stranded.values())} in {len(stranded)} file(s)" if stranded else "0")
+    for path, count in sorted(stranded.items(), key=lambda row: -row[1])[:3]:
+        print(f"          {count:>4}  {path}")
+    age = (time.time() - STATE.stat().st_mtime) / 3600
+    report(age < 25, "state file age", f"{age:.1f}h since last export")
+    backups = sorted(STATE.parent.glob(STATE.name + ".bak-*"))
+    report(len(backups) < 60, "state backups", f"{len(backups)} kept")
+
+print("executed")
+code, out = run("systemctl", "--user", "is-active", "agent-brain-sync.timer")
+report(out == "active", "sync timer", out or "not installed")
+code, out = run("systemctl", "--user", "show", "agent-brain-sync.service",
+                "-p", "Result", "-p", "ExecMainStatus", "--value")
+report(out.split("\n")[0] == "success", "last sync run", out.replace("\n", " exit="))
+
+print("published")
+rules = [e for e in active if e.kind == "prompt"]
+if AGENTS_MD.exists():
+    text = AGENTS_MD.read_text()
+    bounded = text.count("<!-- agent-brain:start -->") == 1 and text.count("<!-- agent-brain:end -->") == 1
+    report(bounded, "AGENTS.md block", f"{AGENTS_MD}, {len(text)} chars")
+    report(all(rule.title in text for rule in rules), "every standing rule rendered",
+           f"{len(rules)} rule(s)")
+else:
+    report(False, "AGENTS.md block", f"{AGENTS_MD} missing")
+code, out = run("prime-agent", "prompt")
+if code == 0:
+    present = [rule for rule in rules if rule.title in out]
+    report(len(present) == len(rules), "rules in the assembled prompt",
+           f"{len(present)}/{len(rules)} found by reading `prime-agent prompt`")
+else:
+    report(False, "rules in the assembled prompt", "could not run `prime-agent prompt`")
+
+print()
+print(f"{failures} failed check(s)" if failures else "all checks passed")
+sys.exit(failures)

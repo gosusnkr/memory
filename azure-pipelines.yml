@@ -1,0 +1,37 @@
+# CI for the brain. A brain that is not validated is a rumour with version control.
+trigger:
+  branches:
+    include: [main]
+pr:
+  branches:
+    include: [main]
+
+pool: vmss-ats-agent-prod-001
+
+steps:
+  - checkout: self
+
+  - script: |
+      set -euo pipefail
+      python3 -m venv .venv
+      . .venv/bin/activate
+      pip install --quiet -r requirements.txt pytest
+    displayName: "Install brainctl"
+
+  - script: |
+      set -euo pipefail
+      . .venv/bin/activate
+      python -m brainctl validate
+    displayName: "Validate every entry (schema, duplicates, secrets, tier leakage)"
+
+  - script: |
+      set -euo pipefail
+      . .venv/bin/activate
+      python -m pytest tests -q
+    displayName: "brainctl tests"
+
+  - script: |
+      set -euo pipefail
+      . .venv/bin/activate
+      python -m brainctl stats
+    displayName: "What is in the brain"

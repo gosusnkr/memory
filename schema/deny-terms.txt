@@ -1,0 +1,14 @@
+# Estate-specific terms. Tier 0 and tier 1 entries must not contain these:
+# a portable lesson has to make sense to a reader who has never seen this company.
+# Add your own organisation's names here when you adopt this repository.
+aldar
+qanas
+infosec.lab
+dev.azure.com
+vmss-ats-agent-prod-001
+vm-ats-qanas-dev-un-001
+cratlasqanasdevun001
+dfonseca
+sgosu
+navkumar
+pnorona
