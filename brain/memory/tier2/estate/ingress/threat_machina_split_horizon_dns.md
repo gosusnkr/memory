@@ -12,11 +12,11 @@ source_ids: [tm-dns-mappings-and-opencti-base-url]
 ---
 
 ## Claim
-`tip.aldar.com` and `tip01.aldar.com` resolve to `10.106.176.6` from the analyst VLAN, but
-`getent hosts tip.aldar.com` on the server still returns the public Akamai address, because
+`tip.test.com` and `tip01.test.com` resolve to `10.106.176.6` from the analyst VLAN, but
+`getent hosts tip.test.com` on the server still returns the public Akamai address, because
 the split-horizon view was applied to the client resolver and not to this host. That is
 expected. To test the ingress from the server, force resolution:
-`curl -sk --resolve tip.aldar.com:443:10.106.176.6 https://tip.aldar.com/_status`.
+`curl -sk --resolve tip.test.com:443:10.106.176.6 https://tip.test.com/_status`.
 
 ## Why
 The server resolves through a different path than the analyst workstations, so a lookup here

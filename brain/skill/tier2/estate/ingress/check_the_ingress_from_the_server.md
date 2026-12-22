@@ -15,8 +15,8 @@ source_ids: [tm-dns-mappings-and-opencti-base-url]
 Make this the first diagnostic for any report that a Threat Machina hostname does not load:
 
 ```bash
-curl -sk --resolve tip.aldar.com:443:10.106.176.6 https://tip.aldar.com/_status
-curl -sk --resolve tip01.aldar.com:443:10.106.176.6 https://tip01.aldar.com/_status
+curl -sk --resolve tip.test.com:443:10.106.176.6 https://tip.test.com/_status
+curl -sk --resolve tip01.test.com:443:10.106.176.6 https://tip01.test.com/_status
 ```
 
 Both must return the `/_status` page. If they do, the ingress, TLS and routing are fine and

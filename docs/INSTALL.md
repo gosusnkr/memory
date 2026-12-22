@@ -10,8 +10,8 @@ Everything here is copy-pasteable and every step has a check you can read with y
 Requirements: Python 3.10 or newer, and `git`. One dependency, PyYAML.
 
 ```bash
-git clone https://dev.azure.com/Aldar-Atlas/Infosec.Lab/_git/dante_agent_brain
-cd dante_agent_brain
+git clone https://github.com/gosusnkr/memory.git john_agent_brain
+cd john_agent_brain
 
 python3 -m venv .venv
 . .venv/bin/activate              # Windows: .venv\Scripts\activate
@@ -152,7 +152,7 @@ repository is the working directory. Run it from the repository and give absolut
 for the target project:
 
 ```bash
-cd /path/to/dante_agent_brain
+cd /path/to/john_agent_brain
 
 .venv/bin/python -m brainctl export \
   --adapter claude-code \

@@ -1,4 +1,4 @@
-# dante_agent_brain
+# john_agent_brain
 
 A portable, evidence-backed memory for AI coding agents.
 

@@ -10,7 +10,7 @@ Four rungs, in order. Each line says what was read, not what was configured.
 
 Exit code is the number of failed checks. Run it from anywhere:
 
-    ~/dante_agent_brain/.venv/bin/python ~/dante_agent_brain/bin/brain-check
+    ~/john_agent_brain/.venv/bin/python ~/john_agent_brain/bin/brain-check
 """
 from __future__ import annotations
 

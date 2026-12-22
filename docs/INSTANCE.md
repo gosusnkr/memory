@@ -15,7 +15,7 @@ host and would not be true elsewhere.
 
 | Piece | Where | What it is |
 |---|---|---|
-| The brain | `~/dante_agent_brain`, remote `Infosec.Lab/dante_agent_brain` | 135 entry files. The only source of truth. |
+| The brain | `~/john_agent_brain`, remote `gosusnkr/memory` | 135 entry files. The only source of truth. |
 | `brainctl` | the repository, run from `.venv/bin/python` | validate, stats, export, import. One validator, no second schema. |
 | Harness state | `~/.prime/agent/harness/harness_state.json` (0600, 320 KB) | What a Prime session loads. A **build artefact**, rewritten on every sync. |
 | Standing rules | `~/.prime/agent/AGENTS.md` | Rendered from `kind: prompt` entries, between `<!-- agent-brain:start -->` markers. |
@@ -249,7 +249,7 @@ agent's judgement in the moment.
 ## 7. Checking it: `bin/brain-check`
 
 ```
-$ ~/dante_agent_brain/.venv/bin/python ~/dante_agent_brain/bin/brain-check
+$ ~/john_agent_brain/.venv/bin/python ~/john_agent_brain/bin/brain-check
 ```
 
 It reports four rungs, each read from the thing it names rather than from configuration:
@@ -298,7 +298,7 @@ Result on 2026-11-19: all checks passed. 134 active entries installed across tie
 ## 10. Reproducing this instance on another host
 
 ```bash
-git clone <remote> ~/dante_agent_brain && cd ~/dante_agent_brain
+git clone <remote> ~/john_agent_brain && cd ~/john_agent_brain
 uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python -m brainctl validate
 bin/deploy-prime 0,1              # 0,1,2 only on the host the tier 2 entries describe
